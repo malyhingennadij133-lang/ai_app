@@ -21,13 +21,14 @@ class MessageItem(BaseModel):
     text: str
 
 class ChatRequest(BaseModel):
-    history: list[MessageItem]
     message: str
+    history: list[MessageItem] = []
 
 @app.get("/")
 def health_check():
     return {"status": "ok"}
 
+@app.post("/")
 @app.post("/chat")
 async def chat_endpoint(req: ChatRequest):
     contents = [
