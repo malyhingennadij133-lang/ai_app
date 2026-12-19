@@ -43,17 +43,13 @@ async def chat_endpoint(req: ChatRequest):
             types.Content(role="user", parts=[types.Part.from_text(text=req.message)])
         )
 
-        last_error = None
-        for model_name in ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.0-flash"]:
-            try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=contents,
-                )
-                return {"reply": response.text}
-            except Exception as e:
-                last_error = e
-
-        return {"reply": f"Ошибка от Google: {last_error}"}
+        response = client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction="Ты мой личный ИИ-помощник. Всегда отвечай строго на русском языке, кратко, понятно и по делу."
+            ),
+        )
+        return {"reply": response.text}
     except Exception as e:
-        return {"reply": f"Внутренняя ошибка: {e}"}
+        return {"reply": f"Ошибка сервера: {e}"}
