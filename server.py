@@ -14,8 +14,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-
 class MessageItem(BaseModel):
     role: str
     text: str
@@ -31,15 +29,31 @@ def health_check():
 @app.post("/")
 @app.post("/chat")
 async def chat_endpoint(req: ChatRequest):
-    contents = [
-        types.Content(role=m.role, parts=[types.Part.from_text(text=m.text)])
-        for m in req.history
-    ]
-    contents.append(
-        types.Content(role="user", parts=[types.Part.from_text(text=req.message)])
-    )
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=contents,
-    )
-    return {"reply": response.text}
+    api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        return {"reply": "На сервере Render не найден ключ GEMINI_API_KEY."}
+
+    try:
+        client = genai.Client(api_key=api_key)
+        contents = [
+            types.Content(role=m.role, parts=[types.Part.from_text(text=m.text)])
+            for m in req.history
+        ]
+        contents.append(
+            types.Content(role="user", parts=[types.Part.from_text(text=req.message)])
+        )
+
+        last_error = None
+        for model_name in ["gemini-2.5-flash", "gemini-2.0-flash"]:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                )
+                return {"reply": response.text}
+            except Exception as e:
+                last_error = e
+
+        return {"reply": f"Ошибка от Google: {last_error}"}
+    except Exception as e:
+        return {"reply": f"Внутренняя ошибка: {e}"}
